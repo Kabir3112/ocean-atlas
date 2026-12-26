@@ -2,7 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+// GitHub Pages serves this from a sub-path, not a domain root, so the built
+// asset URLs have to carry it or the page loads and asks for /assets/… at the
+// root and renders nothing. Dev keeps the root; only the build is prefixed.
+// Moving to a host that serves from the root means setting this to '/'.
+const BASE = '/ocean-atlas/';
+
+export default defineConfig(({ command }) => ({
+  base: command === 'build' ? BASE : '/',
   plugins: [
     react(),
     VitePWA({
@@ -16,8 +23,8 @@ export default defineConfig({
         background_color: '#020c1b',
         display: 'standalone',
         orientation: 'any',
-        scope: '/',
-        start_url: '/',
+        scope: BASE,
+        start_url: BASE,
         icons: [
           {
             src: 'icon-ocean.svg',
@@ -186,4 +193,4 @@ export default defineConfig({
   server: {
     port: 5174,
   },
-})
+}))
