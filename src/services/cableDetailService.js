@@ -1,27 +1,24 @@
-// TeleGeography individual cable detail API
-// e.g. https://www.submarinecablemap.com/api/v3/cable/2africa.json
-const TG_BASE = 'https://www.submarinecablemap.com/api/v3/cable';
 const WIKI_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary';
 const WIKI_SEARCH  = 'https://en.wikipedia.org/w/api.php';
 
+// There was a per-cable call to submarinecablemap.com/api/v3 here, for owners,
+// length and landing points. That host sends no Access-Control-Allow-Origin
+// header, so no browser can ever read it — the same reason the cable map file
+// itself had to move to a mirror. It is removed rather than retried: every
+// cable click threw a CORS error into the console and then fell through to
+// exactly the path below, so it cost a failed request and bought nothing.
+//
+// The mirror carries geometry only, no ownership records, so there is no
+// drop-in replacement. The panel therefore names what it knows and links out
+// to TeleGeography and Wikipedia for ownership rather than inventing it.
+
 export async function fetchCableDetail(path) {
-  // path: { name, cableId, source }
-  const { name, cableId, source } = path;
+  // path: { name, source }
+  const { name, source } = path;
 
-  let detail = null;
+  const detail = null;
 
-  // 1 — TeleGeography structured data (works in real browser with CORS)
-  if (cableId) {
-    try {
-      const res = await fetch(`${TG_BASE}/${cableId}.json`);
-      if (res.ok) {
-        const raw = await res.json();
-        detail = normaliseTG(raw);
-      }
-    } catch { /* fallthrough */ }
-  }
-
-  // 2 — Wikipedia summary (always works, fills gaps)
+  // Wikipedia summary, with a search fallback for obscure names.
   let wiki = null;
   try {
     const slug = name.replace(/\s+/g, '_');
@@ -64,36 +61,6 @@ export async function fetchCableDetail(path) {
   }
 
   return { name, detail, wiki, source };
-}
-
-function normaliseTG(raw) {
-  return {
-    length:    raw.cable_length  || raw.length   || null,
-    rfs:       raw.rfs           || null,
-    capacity:  raw.capacity      || null,
-    owners:    (raw.owners || []).map((o) => ({
-      name:    o.name,
-      type:    classifyOwner(o.name),
-      website: o.website || null,
-    })),
-    landingPoints: (raw.landing_points || []).map((lp) => ({
-      name:    lp.name,
-      country: lp.country,
-    })),
-    websites: raw.websites || [],
-    notes:    raw.notes    || null,
-  };
-}
-
-const HYPERSCALERS = ['google', 'meta', 'facebook', 'amazon', 'aws', 'microsoft', 'apple'];
-const TELECOMS     = ['telecom', 'telstra', 'telkom', 'tata', 'at&t', 'verizon', 'vodafone',
-                      'orange', 'lumen', 'pccw', 'telia', 'singtel', 'ntt', 'kddi', 'softbank'];
-
-function classifyOwner(name) {
-  const n = name.toLowerCase();
-  if (HYPERSCALERS.some((h) => n.includes(h))) return 'hyperscaler';
-  if (TELECOMS.some((t) => n.includes(t)))     return 'telco';
-  return 'consortium';
 }
 
 export async function fetchPipelineDetail(path) {
