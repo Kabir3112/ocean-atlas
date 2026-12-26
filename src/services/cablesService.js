@@ -1,3 +1,5 @@
+import { readCache, writeCache } from './cache';
+
 // Both original sources are dead. submarinecablemap.com serves the file with no
 // Access-Control-Allow-Origin header, so a browser can never read it, and
 // TeleGeography's own GitHub repo now 404s entirely — which meant this layer was
@@ -20,8 +22,8 @@ way["man_made"="submarine_cable"]["name"];
 out geom;`;
 
 export async function fetchCables() {
-  const cached = sessionStorage.getItem(CACHE_KEY);
-  if (cached) return JSON.parse(cached);
+  const cached = readCache(CACHE_KEY);
+  if (cached) return cached;
 
   // 1. Try TeleGeography (works in real browsers with CORS)
   for (const url of TELEGEOGRAPHY_URLS) {
@@ -31,7 +33,7 @@ export async function fetchCables() {
       const data = await res.json();
       const paths = telegeographyToPaths(data);
       if (paths.length) {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify(paths));
+        writeCache(CACHE_KEY, paths);
         return paths;
       }
     } catch {
@@ -52,7 +54,7 @@ export async function fetchCables() {
     if (!res.ok) throw new Error();
     const data = await res.json();
     const paths = osmCablesToPaths(data.elements || []);
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(paths));
+    writeCache(CACHE_KEY, paths);
     return paths;
   } catch {
     return [];

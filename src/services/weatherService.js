@@ -1,3 +1,5 @@
+import { readCache, writeCache } from './cache';
+
 // ~105 ocean sample points across all major basins
 const OCEAN_GRID = [
   // North Atlantic
@@ -58,13 +60,8 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const BATCH = 25;
 
 export async function fetchMarineWeather() {
-  const cached = sessionStorage.getItem(CACHE_KEY);
-  if (cached) {
-    try {
-      const { data, ts } = JSON.parse(cached);
-      if (Date.now() - ts < CACHE_TTL_MS) return data;
-    } catch { /* ignore corrupt cache */ }
-  }
+  const cached = readCache(CACHE_KEY);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.data;
 
   const batches = [];
   for (let i = 0; i < OCEAN_GRID.length; i += BATCH) {
@@ -99,6 +96,6 @@ export async function fetchMarineWeather() {
     };
   });
 
-  sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
+  writeCache(CACHE_KEY, { data, ts: Date.now() });
   return data;
 }

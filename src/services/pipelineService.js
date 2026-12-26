@@ -1,3 +1,5 @@
+import { readCache, writeCache } from './cache';
+
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const CACHE_KEY = 'ocean_atlas_pipelines_v4';
 const FETCH_TIMEOUT_MS = 45000;
@@ -12,8 +14,8 @@ const QUERY = `[out:json][timeout:40];
 out geom;`;
 
 export async function fetchPipelines() {
-  const cached = sessionStorage.getItem(CACHE_KEY);
-  if (cached) return JSON.parse(cached);
+  const cached = readCache(CACHE_KEY);
+  if (cached) return cached;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -30,7 +32,8 @@ export async function fetchPipelines() {
     if (!res.ok) throw new Error(`Overpass ${res.status}`);
     const data = await res.json();
     const lines = osmToLines(data.elements || []);
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(lines));
+    // Often too large for sessionStorage; not caching it is fine.
+    writeCache(CACHE_KEY, lines);
     return lines;
   } catch (err) {
     clearTimeout(timer);
