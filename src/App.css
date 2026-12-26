@@ -730,6 +730,30 @@
   letter-spacing: 0.4px;
 }
 
+/* ── Data attribution in LayerControls ──────────────────── */
+
+.layer-credit {
+  font-size: 9px;
+  color: #475569;
+  margin: 6px 4px 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: center;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}
+
+.layer-credit a {
+  color: #64748b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.layer-credit a:hover,
+.layer-credit a:focus-visible {
+  color: #94a3b8;
+}
+
 /* ── Mobile responsive overrides ────────────────────────── */
 
 /* TopBar: tighten on small screens */

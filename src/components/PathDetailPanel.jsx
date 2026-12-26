@@ -19,17 +19,32 @@ export default function PathDetailPanel() {
   const [loading, setLoading] = useState(false);
   const [tab, setTab]         = useState('overview');
 
-  useEffect(() => {
-    if (!selectedPath) return;
-    setLoading(true);
+  // Cleared during render rather than in an effect, so the panel never shows
+  // the previous cable's detail under the new one's name for a frame.
+  const [shownPath, setShownPath] = useState(selectedPath);
+  if (selectedPath !== shownPath) {
+    setShownPath(selectedPath);
     setData(null);
     setTab('overview');
+    setLoading(Boolean(selectedPath));
+  }
 
-    const fetch = selectedPath.type === 'cable'
+  useEffect(() => {
+    if (!selectedPath) return undefined;
+    // Clicking a second path before the first resolves must not show its data.
+    let cancelled = false;
+
+    const request = selectedPath.type === 'cable'
       ? fetchCableDetail(selectedPath)
       : fetchPipelineDetail(selectedPath);
 
-    fetch.then((d) => { setData(d); setLoading(false); });
+    request.then((d) => {
+      if (cancelled) return;
+      setData(d);
+      setLoading(false);
+    });
+
+    return () => { cancelled = true; };
   }, [selectedPath]);
 
   if (!pathPanelOpen || !selectedPath) return null;

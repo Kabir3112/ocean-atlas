@@ -32,6 +32,21 @@ export default function LayerControls() {
           </button>
         );
       })}
+      {activeLayers.cables && (
+        /* The cable routes are TeleGeography's, CC BY-NC-SA 3.0, which requires
+           the credit to be visible wherever the data is shown. */
+        <p className="layer-credit">
+          Cable routes{' '}
+          <a
+            href="https://github.com/JesseCallahanBryant/undersea-cables"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            TeleGeography
+          </a>
+          , CC&nbsp;BY-NC-SA&nbsp;3.0
+        </p>
+      )}
       {activeLayers.weather && (
         <div className="weather-legend">
           <div className="wave-scale">

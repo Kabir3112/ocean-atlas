@@ -1,0 +1,33 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 and ESLint 10 need 20.19+; pin so a Netlify default bump cannot
+  # quietly drop the build onto an older runtime.
+  NODE_VERSION = "22"
+
+# Single-page app: every path serves index.html and the router takes it from
+# there. 200 rather than 301 so the URL the visitor typed is the URL they keep.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# The build gives each asset a content hash, so a given URL's bytes never
+# change: cache them hard. index.html and the service worker must not be,
+# or a visitor would keep getting yesterday's app.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

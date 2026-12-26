@@ -18,12 +18,19 @@ export default function DataLoadingBanner() {
   );
   const allDone = pending.length === 0;
 
+  // Bringing the banner back when work restarts is a reaction to a changed
+  // value, not a side effect, so it happens during render. The effect below is
+  // left with only the thing that genuinely is one: a timer.
+  const [wasAllDone, setWasAllDone] = useState(allDone);
+  if (wasAllDone !== allDone) {
+    setWasAllDone(allDone);
+    if (!allDone) setDismissed(false);
+  }
+
   useEffect(() => {
-    if (allDone) {
-      const t = setTimeout(() => setDismissed(true), 3000);
-      return () => clearTimeout(t);
-    }
-    setDismissed(false);
+    if (!allDone) return undefined;
+    const t = setTimeout(() => setDismissed(true), 3000);
+    return () => clearTimeout(t);
   }, [allDone]);
 
   if (dismissed) return null;

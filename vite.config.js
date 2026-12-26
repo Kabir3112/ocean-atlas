@@ -91,7 +91,10 @@ export default defineConfig({
             handler: 'NetworkFirst',
             options: {
               cacheName: 'gdelt-cache',
-              networkTimeoutSeconds: 8,
+              // GDELT answers in 9-15s on a good day. At the old 8s the worker
+              // always gave up first and fell back to an empty cache, so every
+              // news request failed outright: the tab could never fill.
+              networkTimeoutSeconds: 25,
               expiration: {
                 maxEntries: 30,
                 maxAgeSeconds: 60 * 60, // 1 hour
@@ -115,7 +118,7 @@ export default defineConfig({
           },
           // TeleGeography submarine cable data — CacheFirst, 30 days
           {
-            urlPattern: /^https:\/\/raw\.githubusercontent\.com\/telegeography\//i,
+            urlPattern: /^https:\/\/raw\.githubusercontent\.com\/JesseCallahanBryant\/undersea-cables\//i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'cables-cache',
@@ -161,6 +164,25 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // three.js and globe.gl are most of the bundle and change only when the
+        // dependency does. Splitting them off the app code means a visitor who
+        // comes back after a content change re-downloads kilobytes, not 2 MB.
+        // This does not shrink the first visit: the globe is the page, so there
+        // is nothing here worth deferring.
+        // Rolldown, Vite 8's bundler, takes only the function form here.
+        manualChunks(id) {
+          if (/node_modules[\\/](three|globe\.gl|three-globe)[\\/]/.test(id)) {
+            return 'globe';
+          }
+        },
+      },
+    },
+    // The globe chunk is legitimately large; warning on it every build is noise.
+    chunkSizeWarningLimit: 1900,
+  },
   server: {
     port: 5174,
   },

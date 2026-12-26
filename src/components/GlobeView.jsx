@@ -29,8 +29,11 @@ export default function GlobeView() {
   const setWeatherData     = useStore((s) => s.setWeatherData);
   const setLayerLoading    = useStore((s) => s.setLayerLoading);
 
+  // Written in an effect, not during render: a render can be thrown away or
+  // replayed, and mutating a ref then is what React warns about. The globe's
+  // own handlers read this on user interaction, long after paint.
   const activeLayersRef    = useRef(activeLayers);
-  activeLayersRef.current  = activeLayers;
+  useEffect(() => { activeLayersRef.current = activeLayers; }, [activeLayers]);
   const weatherFetchedRef  = useRef(false);
 
   // ── Init globe once ──────────────────────────────────────────

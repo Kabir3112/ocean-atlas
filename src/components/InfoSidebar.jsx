@@ -14,24 +14,38 @@ export default function InfoSidebar() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
 
-  useEffect(() => {
-    if (!selectedBody) return;
-    setLoading(true);
+  // Clearing the previous body's content during render, not in an effect:
+  // React applies it before anything paints, so the panel never shows the old
+  // sea's text under the new sea's heading for a frame.
+  const [shownBody, setShownBody] = useState(selectedBody);
+  if (selectedBody !== shownBody) {
+    setShownBody(selectedBody);
     setWiki(null);
     setNews([]);
     setLife([]);
     setActiveTab('overview');
+    setLoading(Boolean(selectedBody));
+  }
+
+  useEffect(() => {
+    if (!selectedBody) return undefined;
+    // These three calls take seconds; GDELT alone can take 15. Clicking a
+    // second body meanwhile must not let the first one's answer land in it.
+    let cancelled = false;
 
     Promise.all([
       fetchWikiSummary(selectedBody.name),
       fetchNews(selectedBody.name),
       fetchMarineLife(selectedBody.bbox),
     ]).then(([w, n, l]) => {
+      if (cancelled) return;
       setWiki(w);
       setNews(n);
       setLife(l);
       setLoading(false);
     });
+
+    return () => { cancelled = true; };
   }, [selectedBody]);
 
   if (!sidebarOpen || !selectedBody) return null;

@@ -1,6 +1,13 @@
+// Both original sources are dead. submarinecablemap.com serves the file with no
+// Access-Control-Allow-Origin header, so a browser can never read it, and
+// TeleGeography's own GitHub repo now 404s entirely — which meant this layer was
+// silently falling through to the slow Overpass path on every visit.
+//
+// This is a community mirror of the same TeleGeography data, in the identical
+// GeoJSON shape, served CORS-open. Data is CC BY-NC-SA 3.0: non-commercial use
+// with attribution, which the credit line in the cables panel carries.
 const TELEGEOGRAPHY_URLS = [
-  'https://www.submarinecablemap.com/api/v3/cable/cable-geo.json',
-  'https://raw.githubusercontent.com/telegeography/www.submarinecablemap.com/main/web/public/api/v3/cable/cable-geo.json',
+  'https://raw.githubusercontent.com/JesseCallahanBryant/undersea-cables/main/data/cable-geo.json',
 ];
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';

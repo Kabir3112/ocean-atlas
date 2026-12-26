@@ -34,7 +34,7 @@ export async function fetchPipelines() {
     return lines;
   } catch (err) {
     clearTimeout(timer);
-    if (err.name === 'AbortError') throw new Error('Overpass timeout');
+    if (err.name === 'AbortError') throw new Error('Overpass timeout', { cause: err });
     throw err;
   }
 }
