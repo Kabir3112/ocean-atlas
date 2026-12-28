@@ -6,6 +6,7 @@ import { subscribeShips } from '../services/shipsService';
 import { fetchPipelines } from '../services/pipelineService';
 import { fetchCables } from '../services/cablesService';
 import { fetchMarineWeather } from '../services/weatherService';
+import { fetchMarineGrid } from '../services/marineLifeService';
 
 export default function GlobeView() {
   const containerRef = useRef(null);
@@ -17,6 +18,7 @@ export default function GlobeView() {
   const cablesData     = useStore((s) => s.cablesData);
   const pipelinesData  = useStore((s) => s.pipelinesData);
   const weatherData    = useStore((s) => s.weatherData);
+  const marineLifeData = useStore((s) => s.marineLifeData);
 
   const setSelectedBody    = useStore((s) => s.setSelectedBody);
   const setSelectedPath    = useStore((s) => s.setSelectedPath);
@@ -27,6 +29,7 @@ export default function GlobeView() {
   const setCablesData      = useStore((s) => s.setCablesData);
   const setPipelinesData   = useStore((s) => s.setPipelinesData);
   const setWeatherData     = useStore((s) => s.setWeatherData);
+  const setMarineLifeData  = useStore((s) => s.setMarineLifeData);
   const setLayerLoading    = useStore((s) => s.setLayerLoading);
 
   // Written in an effect, not during render: a render can be thrown away or
@@ -35,6 +38,7 @@ export default function GlobeView() {
   const activeLayersRef    = useRef(activeLayers);
   useEffect(() => { activeLayersRef.current = activeLayers; }, [activeLayers]);
   const weatherFetchedRef  = useRef(false);
+  const lifeFetchedRef     = useRef(false);
 
   // ── Init globe once ──────────────────────────────────────────
   const initGlobe = useCallback(async () => {
@@ -63,6 +67,11 @@ export default function GlobeView() {
         return el;
       })
       .onGlobeClick(({ lat, lng }) => {
+        const body = getBodyByLatLng(lat, lng);
+        if (body) handleBodyClick(body);
+      })
+      // Marine-life cells sit on top of the sea, so pass their clicks through.
+      .onHexClick((_hex, _event, { lat, lng }) => {
         const body = getBodyByLatLng(lat, lng);
         if (body) handleBodyClick(body);
       })
@@ -156,6 +165,23 @@ export default function GlobeView() {
     }
   }, [activeLayers.weather, weatherData]);
 
+  // ── Marine life: fetch on first toggle, then draw ────────────
+  useEffect(() => {
+    if (!activeLayers.marineLife || lifeFetchedRef.current) return;
+    lifeFetchedRef.current = true;
+    setLayerLoading('marineLife', true);
+    fetchMarineGrid()
+      .then(setMarineLifeData)
+      .catch(() => { lifeFetchedRef.current = false; }) // next toggle retries
+      .finally(() => setLayerLoading('marineLife', false));
+  }, [activeLayers.marineLife]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    applyMarineLife(globe, activeLayers.marineLife ? (marineLifeData ?? []) : []);
+  }, [activeLayers.marineLife, marineLifeData]);
+
   return <div ref={containerRef} className="globe-container" />;
 }
 
@@ -171,12 +197,31 @@ function applyMergedPaths(globe, cablePaths, pipePaths) {
     .pathPoints((d) => d.coords)
     .pathPointLat((p) => p.lat)
     .pathPointLng((p) => p.lng)
+    .pathPointAlt(0.004) // above the marine-life cells, so cables stay clickable
     .pathColor((d) => d.color)
     .pathStroke(2.5)
     .pathDashLength((d) => (d.dash ? 0.4 : 1))
     .pathDashGap((d) => (d.dash ? 0.2 : 0))
     .pathDashAnimateTime((d) => (d.dash ? 6000 : 0))
     .pathLabel((d) => d.name);
+}
+
+// Counts run from 1 to tens of millions, so colour follows the logarithm.
+// Merged into one mesh: the same cells as separate polygons froze the page.
+function applyMarineLife(globe, cells) {
+  const color = ({ sumWeight }) =>
+    `rgba(45, 212, 191, ${(0.1 + 0.6 * Math.min(1, Math.log10(sumWeight + 1) / 7)).toFixed(2)})`;
+  globe
+    .hexBinMerge(true)
+    .hexBinResolution(1)
+    .hexMargin(0.15)
+    .hexAltitude(0.002)
+    .hexTopColor(color)
+    .hexSideColor(color)
+    .hexBinPointLat((d) => d.lat)
+    .hexBinPointLng((d) => d.lng)
+    .hexBinPointWeight((d) => d.n)
+    .hexBinPointsData(cells);
 }
 
 // ── Weather helpers ──────────────────────────────────────────

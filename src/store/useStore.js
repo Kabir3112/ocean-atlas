@@ -35,7 +35,7 @@ export const useStore = create((set) => ({
   pipelinesData: null,
   weatherData: null,
   newsData: [],
-  marineLifeData: [],
+  marineLifeData: null,
   loadingPanel: false,
   globeRef: null,
 

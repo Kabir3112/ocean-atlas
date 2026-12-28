@@ -9,9 +9,10 @@ const TYPE_LABELS = { ocean: 'Ocean', sea: 'Sea', gulf: 'Gulf', bay: 'Bay', stra
 export default function InfoSidebar() {
   const { selectedBody, sidebarOpen, closeSidebar } = useStore();
   const [wiki, setWiki] = useState(null);
-  const [news, setNews] = useState([]);
+  const [news, setNews] = useState(undefined); // undefined: loading, null: failed
   const [life, setLife] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [newsTry, setNewsTry] = useState(0);
   const [activeTab, setActiveTab] = useState('overview');
 
   // Clearing the previous body's content during render, not in an effect:
@@ -21,7 +22,7 @@ export default function InfoSidebar() {
   if (selectedBody !== shownBody) {
     setShownBody(selectedBody);
     setWiki(null);
-    setNews([]);
+    setNews(undefined);
     setLife([]);
     setActiveTab('overview');
     setLoading(Boolean(selectedBody));
@@ -29,24 +30,31 @@ export default function InfoSidebar() {
 
   useEffect(() => {
     if (!selectedBody) return undefined;
-    // These three calls take seconds; GDELT alone can take 15. Clicking a
+    // These calls take seconds. Clicking a
     // second body meanwhile must not let the first one's answer land in it.
     let cancelled = false;
 
     Promise.all([
       fetchWikiSummary(selectedBody.name),
-      fetchNews(selectedBody.name),
       fetchMarineLife(selectedBody.bbox),
-    ]).then(([w, n, l]) => {
+    ]).then(([w, l]) => {
       if (cancelled) return;
       setWiki(w);
-      setNews(n);
       setLife(l);
       setLoading(false);
     });
 
     return () => { cancelled = true; };
   }, [selectedBody]);
+
+  // News on its own: GDELT can take 15 seconds or refuse, and must not hold up
+  // the overview or the species list.
+  useEffect(() => {
+    if (!selectedBody) return undefined;
+    let cancelled = false;
+    fetchNews(selectedBody.name).then((n) => { if (!cancelled) setNews(n); });
+    return () => { cancelled = true; };
+  }, [selectedBody, newsTry]);
 
   if (!sidebarOpen || !selectedBody) return null;
 
@@ -79,7 +87,7 @@ export default function InfoSidebar() {
       </div>
 
       <div className="tab-content">
-        {loading && <div className="loading-dots"><span /><span /><span /></div>}
+        {(activeTab === 'news' ? news === undefined : loading) && <div className="loading-dots"><span /><span /><span /></div>}
 
         {/* ── Overview ── */}
         {!loading && activeTab === 'overview' && (
@@ -102,10 +110,21 @@ export default function InfoSidebar() {
         )}
 
         {/* ── News ── */}
-        {!loading && activeTab === 'news' && (
+        {news !== undefined && activeTab === 'news' && (
           <div className="news-list">
-            {news.length === 0 && <p className="empty">No recent news found.</p>}
-            {news.map((n, i) => (
+            {news === null && (
+              <>
+                <p className="empty">The news service is busy right now.</p>
+                <button className="tab" onClick={() => { setNews(undefined); setNewsTry((t) => t + 1); }}>Try again</button>
+                <div className="links-section">
+                  <a href={`https://news.google.com/search?q=${encodeURIComponent(`"${selectedBody.name}"`)}`} target="_blank" rel="noreferrer">
+                    📰 {selectedBody.name} on Google News
+                  </a>
+                </div>
+              </>
+            )}
+            {news?.length === 0 && <p className="empty">No recent news found.</p>}
+            {news?.map((n, i) => (
               <a key={i} href={n.url} target="_blank" rel="noreferrer" className="news-card">
                 <span className="news-source">{n.source}</span>
                 <p>{n.title}</p>

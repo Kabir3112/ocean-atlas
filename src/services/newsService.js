@@ -16,6 +16,8 @@ const GDELT_BASE = 'https://api.gdeltproject.org/api/v2/doc/doc';
 // worker is what gives up first and this is only a backstop.
 const TIMEOUT_MS = 30000;
 
+// Returns null when GDELT could not answer (busy, rate limited, offline) and []
+// when it answered with nothing, so the panel can tell the two apart.
 export async function fetchNews(bodyName) {
   const query = encodeURIComponent(`"${bodyName}"`);
   const url =
@@ -35,7 +37,7 @@ export async function fetchNews(bodyName) {
       date: a.seendate,
     }));
   } catch {
-    return [];
+    return null;
   } finally {
     clearTimeout(timer);
   }

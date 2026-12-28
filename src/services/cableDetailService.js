@@ -1,65 +1,108 @@
 const WIKI_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary';
 const WIKI_SEARCH  = 'https://en.wikipedia.org/w/api.php';
 
-// There was a per-cable call to submarinecablemap.com/api/v3 here, for owners,
-// length and landing points. That host sends no Access-Control-Allow-Origin
-// header, so no browser can ever read it — the same reason the cable map file
-// itself had to move to a mirror. It is removed rather than retried: every
-// cable click threw a CORS error into the console and then fell through to
-// exactly the path below, so it cost a failed request and bought nothing.
-//
-// The mirror carries geometry only, no ownership records, so there is no
-// drop-in replacement. The panel therefore names what it knows and links out
-// to TeleGeography and Wikipedia for ownership rather than inventing it.
+// Ownership, length, in-service date and landing points come from the same
+// CORS-open mirror as the routes (TeleGeography data, CC BY-NC-SA 3.0).
+// submarinecablemap.com itself cannot be read from a browser.
+const MIRROR = 'https://raw.githubusercontent.com/JesseCallahanBryant/undersea-cables/main/data';
+
+const HYPERSCALERS = /google|meta|facebook|amazon|microsoft/i;
+
+// Minimal CSV reader: quoted fields, doubled quotes, commas and newlines inside.
+function parseCsv(text) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch !== '"') field += ch;
+      else if (text[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (ch !== '\r') field += ch;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+async function fetchCsv(file) {
+  const res = await fetch(`${MIRROR}/${file}`);
+  if (!res.ok) throw new Error(`${file} ${res.status}`);
+  return parseCsv(await res.text());
+}
+
+// Both tables are fetched once, on the first cable click, then reused.
+let tables = null;
+function loadTables() {
+  tables ??= Promise.all([fetchCsv('cables.csv'), fetchCsv('landing_points.csv')])
+    .catch((err) => { tables = null; throw err; });
+  return tables;
+}
+
+async function fetchCableRecord(cableId) {
+  if (!cableId) return null;
+  try {
+    const [cables, landings] = await loadTables();
+    const c = cables.find((r) => r.id === cableId);
+    if (!c) return null;
+    return {
+      length: c.length_raw || null,
+      rfs: c.rfs || null,
+      websites: /^https?:\/\//i.test(c.url) ? [c.url] : [],
+      owners: c.owners.split(/,\s*/).filter(Boolean).map((name) => ({
+        name,
+        type: HYPERSCALERS.test(name) ? 'hyperscaler' : null,
+      })),
+      landingPoints: landings.filter((l) => l.cable_id === cableId).map((l) => ({
+        name: l.landing_point_name.replace(`, ${l.country}`, ''),
+        country: l.country,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Search rather than guess the page from the cable's name: "Apollo" by name is
+// the Greek god. A hit counts only if it is about a cable and shares the name.
+async function fetchCableWiki(name) {
+  try {
+    const params = new URLSearchParams({
+      action: 'query', list: 'search',
+      srsearch: `${name} submarine cable`,
+      srlimit: 5, format: 'json', origin: '*',
+    });
+    const res = await fetch(`${WIKI_SEARCH}?${params}`);
+    if (!res.ok) return null;
+    const key = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const want = key(name.replace(/\(.*?\)/g, ''));
+    const hits = (await res.json())?.query?.search ?? [];
+    const hit = hits.find((h) => {
+      const title = key(h.title.replace(/\(.*?\)/g, ''));
+      return title && (title.startsWith(want) || want.startsWith(title));
+    });
+    if (!hit) return null;
+    const r2 = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(hit.title)}`);
+    if (!r2.ok) return null;
+    const w = await r2.json();
+    if (!/\bcable\b/i.test(`${w.title} ${w.extract}`)) return null;
+    return {
+      extract:   w.extract || '',
+      thumbnail: w.thumbnail?.source || null,
+      url:       w.content_urls?.desktop?.page || null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchCableDetail(path) {
-  // path: { name, source }
-  const { name, source } = path;
-
-  const detail = null;
-
-  // Wikipedia summary, with a search fallback for obscure names.
-  let wiki = null;
-  try {
-    const slug = name.replace(/\s+/g, '_');
-    const res  = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(slug)}`);
-    if (res.ok) {
-      const w = await res.json();
-      wiki = {
-        extract:   w.extract   || '',
-        thumbnail: w.thumbnail?.source || null,
-        url:       w.content_urls?.desktop?.page || null,
-      };
-    }
-  } catch { /* no wiki */ }
-
-  // 3 — Wikipedia search as last resort for obscure cable names
-  if (!wiki?.extract && !detail) {
-    try {
-      const params = new URLSearchParams({
-        action: 'query', list: 'search',
-        srsearch: `${name} submarine cable`,
-        srlimit: 1, format: 'json', origin: '*',
-      });
-      const res = await fetch(`${WIKI_SEARCH}?${params}`);
-      if (res.ok) {
-        const data = await res.json();
-        const hit = data?.query?.search?.[0];
-        if (hit) {
-          const r2 = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(hit.title)}`);
-          if (r2.ok) {
-            const w2 = await r2.json();
-            wiki = {
-              extract:   w2.extract   || '',
-              thumbnail: w2.thumbnail?.source || null,
-              url:       w2.content_urls?.desktop?.page || null,
-            };
-          }
-        }
-      }
-    } catch { /* ignore */ }
-  }
-
+  // path: { name, cableId, source }
+  const { name, cableId, source } = path;
+  const [detail, wiki] = await Promise.all([fetchCableRecord(cableId), fetchCableWiki(name)]);
   return { name, detail, wiki, source };
 }
 

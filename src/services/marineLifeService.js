@@ -1,6 +1,18 @@
 // OBIS API - free, no key needed
 const OBIS_BASE = 'https://api.obis.org/v3';
 
+// Worldwide record counts on a coarse grid (about 400 cells, 160 KB), for the
+// globe layer. Throws on failure so the caller can allow another try.
+export async function fetchMarineGrid() {
+  const res = await fetch(`${OBIS_BASE}/occurrence/grid/2`);
+  if (!res.ok) throw new Error(`OBIS grid ${res.status}`);
+  const data = await res.json();
+  return (data.features || []).map((f) => {
+    const [[west, south], , [east, north]] = f.geometry.coordinates[0];
+    return { lat: (south + north) / 2, lng: (west + east) / 2, n: f.properties.n };
+  });
+}
+
 export async function fetchMarineLife(bbox) {
   // bbox: { minLng, minLat, maxLng, maxLat }
   try {

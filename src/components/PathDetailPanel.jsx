@@ -197,15 +197,17 @@ export default function PathDetailPanel() {
             ) : (
               <div>
                 <p className="section-note" style={{ marginBottom: 12 }}>
-                  {detail.owners.length} consortium member{detail.owners.length !== 1 ? 's' : ''}
+                  {detail.owners.length} owner{detail.owners.length !== 1 ? 's' : ''}
                 </p>
                 {detail.owners.map((owner, i) => (
                   <div key={i} className="owner-card">
                     <div className="owner-name">{owner.name}</div>
-                    <span className="owner-badge"
-                      style={{ background: OWNER_COLORS[owner.type] + '22', color: OWNER_COLORS[owner.type], borderColor: OWNER_COLORS[owner.type] + '44' }}>
-                      {OWNER_LABELS[owner.type]}
-                    </span>
+                    {owner.type && (
+                      <span className="owner-badge"
+                        style={{ background: OWNER_COLORS[owner.type] + '22', color: OWNER_COLORS[owner.type], borderColor: OWNER_COLORS[owner.type] + '44' }}>
+                        {OWNER_LABELS[owner.type]}
+                      </span>
+                    )}
                   </div>
                 ))}
                 <div className="cable-note" style={{ marginTop: 14 }}>
@@ -220,7 +222,7 @@ export default function PathDetailPanel() {
         {!loading && tab === 'landing' && isCable && (
           <div>
             {(!detail?.landingPoints || detail.landingPoints.length === 0) ? (
-              <p className="empty">Landing point data available via TeleGeography API.</p>
+              <p className="empty">No landing point data for this cable.</p>
             ) : (
               <div className="life-list">
                 <p className="section-note">{detail.landingPoints.length} landing points</p>
