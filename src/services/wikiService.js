@@ -13,6 +13,6 @@ export async function fetchWikiSummary(name) {
       url: data.content_urls?.desktop?.page || null,
     };
   } catch {
-    return { extract: '', thumbnail: null, url: null };
+    return null;
   }
 }

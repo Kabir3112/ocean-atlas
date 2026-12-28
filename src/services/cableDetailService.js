@@ -106,48 +106,37 @@ export async function fetchCableDetail(path) {
   return { name, detail, wiki, source };
 }
 
+// The same guard as for cables: an article counts only if it is about a pipeline.
+async function fetchPipelineArticle(title) {
+  const res = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(title.replace(/\s+/g, '_'))}`);
+  if (!res.ok) return null;
+  const w = await res.json();
+  if (!/pipeline/i.test(`${w.title} ${w.extract}`)) return null;
+  return {
+    extract:   w.extract || '',
+    thumbnail: w.thumbnail?.source || null,
+    url:       w.content_urls?.desktop?.page || null,
+  };
+}
+
 export async function fetchPipelineDetail(path) {
-  const { name } = path;
+  const { name, substance } = path;
   let wiki = null;
   try {
-    const slug = name.replace(/\s+/g, '_');
-    const res  = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(slug)}`);
-    if (res.ok) {
-      const w = await res.json();
-      wiki = {
-        extract:   w.extract   || '',
-        thumbnail: w.thumbnail?.source || null,
-        url:       w.content_urls?.desktop?.page || null,
-      };
-    }
-  } catch { /* no wiki */ }
-
-  // Fallback search
-  if (!wiki?.extract) {
-    try {
+    wiki = await fetchPipelineArticle(name);
+    if (!wiki) {
       const params = new URLSearchParams({
         action: 'query', list: 'search',
         srsearch: `${name} pipeline oil gas`,
         srlimit: 1, format: 'json', origin: '*',
       });
       const res = await fetch(`${WIKI_SEARCH}?${params}`);
-      if (res.ok) {
-        const data = await res.json();
-        const hit  = data?.query?.search?.[0];
-        if (hit) {
-          const r2 = await fetch(`${WIKI_SUMMARY}/${encodeURIComponent(hit.title)}`);
-          if (r2.ok) {
-            const w2 = await r2.json();
-            wiki = {
-              extract:   w2.extract   || '',
-              thumbnail: w2.thumbnail?.source || null,
-              url:       w2.content_urls?.desktop?.page || null,
-            };
-          }
-        }
-      }
-    } catch { /* ignore */ }
-  }
+      const hit = res.ok && (await res.json())?.query?.search?.[0];
+      // The hit must share a distinctive word with the name, not just be a pipeline.
+      const words = name.toLowerCase().match(/[\p{L}\d]{4,}/gu)?.filter((w) => !/^(pipeline|gas|line|project|system)$/.test(w)) ?? [];
+      if (hit && words.some((w) => hit.title.toLowerCase().includes(w))) wiki = await fetchPipelineArticle(hit.title);
+    }
+  } catch { /* no wiki */ }
 
-  return { name, substance: path.substance, wiki };
+  return { name, substance, wiki };
 }

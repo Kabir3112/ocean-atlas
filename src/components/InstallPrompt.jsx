@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
+import { readFlag, writeFlag } from '../services/cache';
+
+const DISMISSED_KEY = 'oa_install_dismissed';
 
 export default function InstallPrompt() {
   const [prompt, setPrompt] = useState(null);
   const [visible, setVisible] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(() => readFlag(DISMISSED_KEY));
 
   useEffect(() => {
     const handler = (e) => {
@@ -28,12 +31,13 @@ export default function InstallPrompt() {
   const dismiss = () => {
     setVisible(false);
     setDismissed(true);
+    writeFlag(DISMISSED_KEY);
   };
 
   if (!visible) return null;
 
   return (
-    <div className="install-banner" role="alert">
+    <div className="install-banner" role="region" aria-label="Install app">
       <span className="install-icon">🌊</span>
       <span className="install-text">Install OceanAtlas for offline access</span>
       <button className="install-btn" onClick={install}>Install</button>

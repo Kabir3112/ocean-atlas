@@ -52,7 +52,8 @@ export default function PathDetailPanel() {
   const isCable = selectedPath.type === 'cable';
   const detail  = data?.detail;
   const wiki    = data?.wiki;
-  const substance = selectedPath.substance || 'oil';
+  const isGas   = /gas/i.test(selectedPath.substance); // OSM says gas, natural_gas, gas;oil…
+  const gemTracker = `https://globalenergymonitor.org/projects/global-${isGas ? 'gas' : 'oil'}-infrastructure-tracker/`;
 
   const TABS = isCable
     ? ['overview', 'owners', 'landing']
@@ -60,11 +61,11 @@ export default function PathDetailPanel() {
 
   return (
     <div className="path-panel">
-      <button className="sidebar-close" onClick={closePathPanel}>✕</button>
+      <button className="sidebar-close" onClick={closePathPanel} aria-label="Close">✕</button>
 
       <div className="path-panel-header">
         <span className={`body-type-badge ${isCable ? 'badge-cable' : 'badge-pipeline'}`}>
-          {isCable ? '🔌 Submarine Cable' : `${substance === 'gas' ? '🔥 Gas' : '🛢️ Oil'} Pipeline`}
+          {isCable ? '🔌 Submarine Cable' : `${isGas ? '🔥 Gas' : '🛢️ Oil'} Pipeline`}
         </span>
         <h2>{selectedPath.name}</h2>
 
@@ -78,7 +79,7 @@ export default function PathDetailPanel() {
 
         {!isCable && (
           <div className="body-stats">
-            <Stat label="Type"    value={substance === 'gas' ? 'Natural Gas' : 'Crude Oil / Products'} />
+            <Stat label="Type"    value={isGas ? 'Natural Gas' : 'Crude Oil / Products'} />
             <Stat label="Source"  value="OpenStreetMap" />
           </div>
         )}
@@ -123,11 +124,15 @@ export default function PathDetailPanel() {
             {!isCable && (
               <div className="cable-note" style={{ marginTop: 14 }}>
                 <p>
-                  {substance === 'gas'
+                  {isGas
                     ? 'Natural gas pipelines transport methane from production fields to consumers, often crossing international borders. They are critical to national energy security.'
                     : 'Oil pipelines carry crude oil or refined petroleum products. Major pipelines can move millions of barrels per day across continents.'}
                 </p>
               </div>
+            )}
+
+            {isCable && selectedPath.source === 'telegeography' && (
+              <p className="section-note" style={{ marginTop: 12 }}>Cable data: TeleGeography, CC BY-NC-SA 3.0</p>
             )}
 
             <div className="links-section" style={{ marginTop: 16 }}>
@@ -154,14 +159,9 @@ export default function PathDetailPanel() {
                      target="_blank" rel="noreferrer">
                     📖 Wikipedia article
                   </a>
-                  <a href="https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/" target="_blank" rel="noreferrer">
-                    🔍 Global Energy Monitor Tracker
-                  </a>
-                  <a href={substance === 'gas'
-                      ? 'https://globalenergymonitor.org/projects/global-gas-pipeline-tracker/'
-                      : 'https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker/'}
+                  <a href={gemTracker}
                      target="_blank" rel="noreferrer">
-                    {substance === 'gas' ? '🔥 Global Gas Pipeline Tracker' : '🛢️ Global Oil Pipeline Tracker'}
+                    {isGas ? '🔥 Global Gas Infrastructure Tracker' : '🛢️ Global Oil Infrastructure Tracker'}
                   </a>
                   <a href="https://www.eia.gov/maps/layer_info-m.php" target="_blank" rel="noreferrer">
                     📡 US EIA Energy Infrastructure Map
@@ -184,7 +184,7 @@ export default function PathDetailPanel() {
                 </p>
                 <div className="links-section" style={{ marginTop: 16 }}>
                   <h4>Research Ownership</h4>
-                  <a href={`https://www.submarinecablemap.com/#/submarine-cable/${selectedPath.cableId || ''}`}
+                  <a href={`https://www.submarinecablemap.com/submarine-cable/${selectedPath.cableId || ''}`}
                      target="_blank" rel="noreferrer">
                     🔌 {selectedPath.name} on TeleGeography →
                   </a>
@@ -253,7 +253,9 @@ export default function PathDetailPanel() {
         {!loading && tab === 'ownership' && !isCable && (
           <div>
             <p className="wiki-extract">
-              Pipeline ownership data is typically held by the operating company or a consortium of energy firms and national governments.
+              {selectedPath.operator
+                ? <>OpenStreetMap lists the operator as <b>{selectedPath.operator.split(/\s*;\s*/).join(', ')}</b>.</>
+                : 'OpenStreetMap does not list an operator for this pipeline.'}
               {wiki?.extract ? ' Wikipedia extract below may name the operator:' : ''}
             </p>
             {wiki?.extract && (
@@ -267,7 +269,7 @@ export default function PathDetailPanel() {
                  target="_blank" rel="noreferrer">
                 📖 Wikipedia — operator & ownership
               </a>
-              <a href={`https://globalenergymonitor.org/projects/global-${substance === 'gas' ? 'gas-pipeline' : 'oil-gas-extraction'}-tracker/`}
+              <a href={gemTracker}
                  target="_blank" rel="noreferrer">
                 🔍 Global Energy Monitor — ownership data
               </a>
@@ -288,7 +290,7 @@ export default function PathDetailPanel() {
         {!loading && tab === 'links' && !isCable && (
           <div className="links-section">
             <h4>Pipeline Data Sources</h4>
-            <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(selectedPath.name)}`}
+            <a href={`https://www.openstreetmap.org/relation/${selectedPath.osmId}`}
                target="_blank" rel="noreferrer">
               🗺️ OpenStreetMap — source data
             </a>
@@ -296,9 +298,9 @@ export default function PathDetailPanel() {
                target="_blank" rel="noreferrer">
               📖 Wikipedia article
             </a>
-            <a href={`https://globalenergymonitor.org/projects/global-${substance === 'gas' ? 'gas-pipeline' : 'oil-gas-extraction'}-tracker/`}
+            <a href={gemTracker}
                target="_blank" rel="noreferrer">
-              {substance === 'gas' ? '🔥 Global Gas Pipeline Tracker' : '🛢️ Global Oil Extraction Tracker'}
+              {isGas ? '🔥 Global Gas Infrastructure Tracker' : '🛢️ Global Oil Infrastructure Tracker'}
             </a>
             <a href="https://www.eia.gov/maps/layer_info-m.php" target="_blank" rel="noreferrer">
               📡 US EIA Energy Infrastructure Map
@@ -308,10 +310,6 @@ export default function PathDetailPanel() {
             </a>
             <a href="https://ourworldindata.org/energy" target="_blank" rel="noreferrer">
               📈 Our World in Data — Energy
-            </a>
-            <a href={`https://www.spglobal.com/commodityinsights/en/market-insights/latest-news/natural-gas/${substance === 'gas' ? 'natural-gas' : 'oil'}`}
-               target="_blank" rel="noreferrer">
-              💹 S&P Global Commodity Insights
             </a>
           </div>
         )}

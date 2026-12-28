@@ -1,7 +1,8 @@
 import { readCache, writeCache } from './cache';
 
-// ~105 ocean sample points across all major basins
-const OCEAN_GRID = [
+// ~105 ocean sample points across all major basins. `coastal` marks the ones
+// within a degree of land.
+export const OCEAN_GRID = [
   // North Atlantic
   { lat: 55, lng: -35 }, { lat: 50, lng: -30 }, { lat: 50, lng: -45 },
   { lat: 45, lng: -40 }, { lat: 40, lng: -50 }, { lat: 40, lng: -35 },
@@ -15,7 +16,7 @@ const OCEAN_GRID = [
   { lat: -25, lng: -35 }, { lat: -30, lng: -35 }, { lat: -35, lng: -35 },
   { lat: -40, lng: -20 }, { lat: -45, lng: -20 }, { lat: -50, lng: -30 },
   // North Pacific
-  { lat: 55, lng: -160 }, { lat: 55, lng: -175 }, { lat: 50, lng: -155 },
+  { lat: 55, lng: -160, coastal: true }, { lat: 55, lng: -175 }, { lat: 50, lng: -155 },
   { lat: 50, lng: -170 }, { lat: 45, lng: -145 }, { lat: 45, lng: -160 },
   { lat: 40, lng: -140 }, { lat: 40, lng: -155 }, { lat: 35, lng: -140 },
   { lat: 30, lng: -145 }, { lat: 25, lng: -145 }, { lat: 20, lng: -145 },
@@ -28,10 +29,10 @@ const OCEAN_GRID = [
   { lat: -50, lng: -115 }, { lat: -55, lng: -110 },
   // West Pacific
   { lat: 40, lng: 150 }, { lat: 35, lng: 145 }, { lat: 30, lng: 140 },
-  { lat: 25, lng: 130 }, { lat: 20, lng: 125 }, { lat: 15, lng: 120 },
-  { lat: 10, lng: 118 }, { lat: 5, lng: 115 }, { lat: 0, lng: 130 },
-  { lat: -5, lng: 120 }, { lat: -10, lng: 125 }, { lat: -15, lng: 130 },
-  { lat: -20, lng: 165 },
+  { lat: 25, lng: 130 }, { lat: 20, lng: 125 }, { lat: 15, lng: 120, coastal: true },
+  { lat: 10, lng: 118 }, { lat: 5, lng: 115, coastal: true }, { lat: 0, lng: 130, coastal: true },
+  { lat: -5, lng: 120, coastal: true }, { lat: -10, lng: 125, coastal: true }, { lat: -15, lng: 130, coastal: true },
+  { lat: -20, lng: 165, coastal: true },
   // Indian Ocean — Arabian Sea
   { lat: 20, lng: 60 }, { lat: 15, lng: 60 }, { lat: 10, lng: 65 },
   { lat: 5, lng: 70 }, { lat: 0, lng: 70 },
@@ -48,11 +49,11 @@ const OCEAN_GRID = [
   { lat: -60, lng: 30 },   { lat: -60, lng: 60 },   { lat: -60, lng: 90 },
   { lat: -60, lng: 120 },  { lat: -60, lng: 150 },
   // Mediterranean
-  { lat: 38, lng: 10 }, { lat: 37, lng: 20 }, { lat: 36, lng: 30 },
+  { lat: 38, lng: 10, coastal: true }, { lat: 37, lng: 20 }, { lat: 36, lng: 30, coastal: true },
   // Arctic Ocean
-  { lat: 75, lng: 0 }, { lat: 75, lng: 30 }, { lat: 72, lng: -20 }, { lat: 75, lng: 60 },
+  { lat: 75, lng: 0 }, { lat: 75, lng: 30 }, { lat: 72, lng: -20 }, { lat: 75, lng: 60, coastal: true },
   // Norwegian / Barents seas
-  { lat: 68, lng: 5 }, { lat: 70, lng: 20 },
+  { lat: 68, lng: 5 }, { lat: 70, lng: 20, coastal: true },
 ];
 
 const CACHE_KEY = 'oa_weather_v2';
@@ -76,6 +77,7 @@ export async function fetchMarineWeather() {
         `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lngs}` +
           `&current=wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,swell_wave_height`
       );
+      if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
       const json = await res.json();
       return Array.isArray(json) ? json : [json];
     })

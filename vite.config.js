@@ -8,8 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Moving to a host that serves from the root means setting this to '/'.
 const BASE = '/ocean-atlas/';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? BASE : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? BASE : '/',
   plugins: [
     react(),
     VitePWA({

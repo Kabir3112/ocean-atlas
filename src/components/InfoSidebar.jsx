@@ -3,15 +3,26 @@ import { useStore } from '../store/useStore';
 import { fetchNews } from '../services/newsService';
 import { fetchMarineLife } from '../services/marineLifeService';
 import { fetchWikiSummary } from '../services/wikiService';
+import { HAS_AIS_KEY } from '../services/shipsService';
 
 const TYPE_LABELS = { ocean: 'Ocean', sea: 'Sea', gulf: 'Gulf', bay: 'Bay', strait: 'Strait' };
 
+// Plain names for the classes that turn up most in OBIS
+const CLASS_LABELS = {
+  Teleostei: 'Bony fish', Elasmobranchii: 'Sharks and rays', Aves: 'Birds', Mammalia: 'Mammals',
+  Copepoda: 'Copepods', Malacostraca: 'Crabs, shrimps and krill', Gastropoda: 'Sea snails and slugs',
+  Bivalvia: 'Clams and mussels', Cephalopoda: 'Squid and octopuses', Testudines: 'Turtles',
+  Hexacorallia: 'Corals and anemones', Octocorallia: 'Soft corals', Polychaeta: 'Bristle worms',
+  Bacillariophyceae: 'Diatoms', Dinophyceae: 'Dinoflagellates', Phaeophyceae: 'Brown seaweeds',
+  Florideophyceae: 'Red seaweeds', Echinoidea: 'Sea urchins', Asteroidea: 'Starfish', Ophiuroidea: 'Brittle stars',
+};
+
 export default function InfoSidebar() {
   const { selectedBody, sidebarOpen, closeSidebar } = useStore();
-  const [wiki, setWiki] = useState(null);
-  const [news, setNews] = useState(undefined); // undefined: loading, null: failed
-  const [life, setLife] = useState([]);
-  const [loading, setLoading] = useState(false);
+  // For all three: undefined while loading, null if the service failed
+  const [wiki, setWiki] = useState(undefined);
+  const [news, setNews] = useState(undefined);
+  const [life, setLife] = useState(undefined);
   const [newsTry, setNewsTry] = useState(0);
   const [activeTab, setActiveTab] = useState('overview');
 
@@ -21,11 +32,10 @@ export default function InfoSidebar() {
   const [shownBody, setShownBody] = useState(selectedBody);
   if (selectedBody !== shownBody) {
     setShownBody(selectedBody);
-    setWiki(null);
+    setWiki(undefined);
     setNews(undefined);
-    setLife([]);
+    setLife(undefined);
     setActiveTab('overview');
-    setLoading(Boolean(selectedBody));
   }
 
   useEffect(() => {
@@ -34,39 +44,30 @@ export default function InfoSidebar() {
     // second body meanwhile must not let the first one's answer land in it.
     let cancelled = false;
 
-    Promise.all([
-      fetchWikiSummary(selectedBody.name),
-      fetchMarineLife(selectedBody.bbox),
-    ]).then(([w, l]) => {
-      if (cancelled) return;
-      setWiki(w);
-      setLife(l);
-      setLoading(false);
-    });
+    fetchWikiSummary(selectedBody.name).then((w) => { if (!cancelled) setWiki(w); });
+    fetchMarineLife(selectedBody.bbox).then((l) => { if (!cancelled) setLife(l); });
 
     return () => { cancelled = true; };
   }, [selectedBody]);
 
-  // News on its own: GDELT can take 15 seconds or refuse, and must not hold up
-  // the overview or the species list.
+  // News only when its tab is opened: GDELT allows one request every five
+  // seconds, so asking on every sea clicked got visitors refused.
+  const newsWanted = activeTab === 'news';
   useEffect(() => {
-    if (!selectedBody) return undefined;
+    if (!selectedBody || !newsWanted) return undefined;
     let cancelled = false;
     fetchNews(selectedBody.name).then((n) => { if (!cancelled) setNews(n); });
     return () => { cancelled = true; };
-  }, [selectedBody, newsTry]);
+  }, [selectedBody, newsWanted, newsTry]);
 
   if (!sidebarOpen || !selectedBody) return null;
 
   const TABS = ['overview', 'news', 'life', 'ships'];
+  const waiting = { overview: wiki, news, life }[activeTab] === undefined && activeTab !== 'ships';
 
   return (
     <div className="sidebar">
-      <button className="sidebar-close" onClick={closeSidebar}>✕</button>
-
-      {selectedBody.thumbnail && (
-        <div className="sidebar-hero" style={{ backgroundImage: `url(${selectedBody.thumbnail})` }} />
-      )}
+      <button className="sidebar-close" onClick={closeSidebar} aria-label="Close">✕</button>
 
       <div className="sidebar-header">
         <span className="body-type-badge">{TYPE_LABELS[selectedBody.type] || selectedBody.type}</span>
@@ -87,12 +88,16 @@ export default function InfoSidebar() {
       </div>
 
       <div className="tab-content">
-        {(activeTab === 'news' ? news === undefined : loading) && <div className="loading-dots"><span /><span /><span /></div>}
+        {waiting && <div className="loading-dots"><span /><span /><span /></div>}
+        {waiting && activeTab === 'news' && <p className="section-note" style={{ textAlign: 'center' }}>The news archive can take up to 30 seconds</p>}
 
         {/* ── Overview ── */}
-        {!loading && activeTab === 'overview' && (
+        {wiki !== undefined && activeTab === 'overview' && (
           <div>
-            {wiki?.extract && <p className="wiki-extract">{wiki.extract}</p>}
+            {wiki?.thumbnail && <img src={wiki.thumbnail} alt={selectedBody.name} className="wiki-image" />}
+            {wiki?.extract
+              ? <p className="wiki-extract">{wiki.extract}</p>
+              : <p className="empty">The description could not be loaded.</p>}
             {wiki?.url && (
               <a href={wiki.url} target="_blank" rel="noreferrer" className="wiki-link">
                 Read more on Wikipedia →
@@ -102,7 +107,7 @@ export default function InfoSidebar() {
               <h4>Essential Links</h4>
               <a href={`https://www.marinetraffic.com/en/ais/home/centerx:${selectedBody.lng}/centery:${selectedBody.lat}/zoom:5`} target="_blank" rel="noreferrer">🚢 MarineTraffic Live Map</a>
               <a href={`https://www.gebco.net`} target="_blank" rel="noreferrer">🌊 GEBCO Bathymetry Charts</a>
-              <a href={`https://obis.org/?area=${encodeURIComponent(selectedBody.name)}`} target="_blank" rel="noreferrer">🐠 OBIS Species Database</a>
+              <a href="https://mapper.obis.org/" target="_blank" rel="noreferrer">🐠 OBIS Species Map</a>
               <a href={`https://www.noaa.gov`} target="_blank" rel="noreferrer">📡 NOAA Ocean Data</a>
               <a href={`https://oceancolor.gsfc.nasa.gov`} target="_blank" rel="noreferrer">🛰️ NASA Ocean Color</a>
             </div>
@@ -115,40 +120,38 @@ export default function InfoSidebar() {
             {news === null && (
               <>
                 <p className="empty">The news service is busy right now.</p>
-                <button className="tab" onClick={() => { setNews(undefined); setNewsTry((t) => t + 1); }}>Try again</button>
-                <div className="links-section">
-                  <a href={`https://news.google.com/search?q=${encodeURIComponent(`"${selectedBody.name}"`)}`} target="_blank" rel="noreferrer">
-                    📰 {selectedBody.name} on Google News
-                  </a>
-                </div>
+                <button className="retry-btn" onClick={() => { setNews(undefined); setNewsTry((t) => t + 1); }}>Try again</button>
               </>
             )}
-            {news?.length === 0 && <p className="empty">No recent news found.</p>}
+            {news?.length === 0 && <p className="empty">No maritime news about the {selectedBody.name} in the past week.</p>}
             {news?.map((n, i) => (
               <a key={i} href={n.url} target="_blank" rel="noreferrer" className="news-card">
-                <span className="news-source">{n.source}</span>
+                <span className="news-source">{n.source}{n.date && ` · ${n.date}`}</span>
                 <p>{n.title}</p>
               </a>
             ))}
+            <div className="links-section">
+              <a href={`https://news.google.com/search?q=${encodeURIComponent(`"${selectedBody.name}"`)}`} target="_blank" rel="noreferrer">
+                📰 {selectedBody.name} on Google News
+              </a>
+            </div>
           </div>
         )}
 
         {/* ── Marine Life ── */}
-        {!loading && activeTab === 'life' && (
+        {life !== undefined && activeTab === 'life' && (
           <div className="life-list">
-            <p className="section-note">Species observed near {selectedBody.name} (via OBIS) — click any to learn more</p>
-            {life.length === 0 && <p className="empty">No species data available.</p>}
-            {life.map((s, i) => {
-              const sciName = s.species || s.vernacularName || '';
-              const commonName = s.vernacularName || s.species || 'Unknown';
+            {life?.length > 0 && <p className="section-note">Most-recorded species in and around the {selectedBody.name} (via OBIS)</p>}
+            {life === null && <p className="empty">The species database did not answer. Close and reopen the panel to try again.</p>}
+            {life?.length === 0 && <p className="empty">No species data available.</p>}
+            {life?.map((s) => {
+              const sciName = s.species;
               return (
-                <div key={i} className="species-card">
+                <div key={sciName} className="species-card">
                   <div className="species-main">
-                    <span className="species-name">{commonName}</span>
-                    {s.vernacularName && s.species && (
-                      <span className="species-sci">{s.species}</span>
-                    )}
-                    <span className="species-phylum">{s.phylum || s.kingdom}</span>
+                    <span className="species-name species-sci-name">{sciName}</span>
+                    <span className="species-sci">{s.records.toLocaleString('en-GB')} records</span>
+                    <span className="species-phylum">{CLASS_LABELS[s.class] || s.class || s.phylum || s.kingdom}</span>
                   </div>
                   <div className="species-links">
                     <a href={`https://www.inaturalist.org/search?q=${encodeURIComponent(sciName)}`}
@@ -171,16 +174,17 @@ export default function InfoSidebar() {
         )}
 
         {/* ── Ships ── */}
-        {!loading && activeTab === 'ships' && (
+        {activeTab === 'ships' && (
           <div className="ships-note">
-            <p>Real-time vessel positions appear as <b style={{color:'#ff9f1c'}}>orange dots</b> on the globe when the Ships layer is active. <b>Click any dot</b> to see full vessel details.</p>
+            {HAS_AIS_KEY
+              ? <p>Real-time vessel positions appear as <b style={{color:'#ff9f1c'}}>orange dots</b> on the globe when the Ships layer is active. <b>Click any dot</b> to see full vessel details.</p>
+              : <p>The <b>grey dots</b> on the globe are <b>sample ships</b>, not real vessels: no live feed is connected. For real traffic, use the trackers below.</p>}
             <div className="links-section" style={{ marginTop: 12 }}>
               <h4>Track Vessels</h4>
               <a href={`https://www.marinetraffic.com/en/ais/home/centerx:${selectedBody.lng}/centery:${selectedBody.lat}/zoom:6`}
                  target="_blank" rel="noreferrer">🚢 MarineTraffic — {selectedBody.name}</a>
               <a href={`https://www.vesselfinder.com/?lat=${selectedBody.lat}&lng=${selectedBody.lng}&zoom=5`}
                  target="_blank" rel="noreferrer">⚓ VesselFinder — {selectedBody.name}</a>
-              <a href={`https://www.fleetmon.com/`} target="_blank" rel="noreferrer">🗺️ FleetMon Global Tracking</a>
             </div>
           </div>
         )}

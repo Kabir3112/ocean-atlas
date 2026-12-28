@@ -26,14 +26,14 @@ function flagFromMMSI(mmsi) {
     '244': '🇳🇱', '248': '🇲🇹', '255': '🇵🇹', '257': '🇳🇴',
     '265': '🇸🇪', '269': '🇨🇭', '271': '🇹🇷', '303': '🇺🇸',
     '316': '🇨🇦', '338': '🇺🇸', '351': '🇵🇦', '352': '🇵🇦',
-    '354': '🇵🇦', '370': '🇵🇦', '378': '🇧🇸', '412': '🇨🇳',
+    '354': '🇵🇦', '370': '🇵🇦', '378': '🇻🇬', '412': '🇨🇳',
     '413': '🇨🇳', '414': '🇨🇳', '416': '🇹🇼', '431': '🇯🇵',
     '432': '🇯🇵', '440': '🇰🇷', '441': '🇰🇷', '477': '🇭🇰',
-    '503': '🇦🇺', '511': '🇧🇳', '525': '🇮🇩', '533': '🇲🇾',
+    '503': '🇦🇺', '511': '🇵🇼', '525': '🇮🇩', '533': '🇲🇾',
     '548': '🇵🇭', '566': '🇸🇬', '574': '🇻🇳', '636': '🇱🇷',
-    '657': '🇲🇿', '710': '🇧🇷', '725': '🇨🇱', '730': '🇨🇴',
+    '657': '🇳🇬', '710': '🇧🇷', '725': '🇨🇱', '730': '🇨🇴',
   };
-  return flags[mid] || '🏴';
+  return flags[mid] || '';
 }
 
 export default function ShipPanel() {
@@ -43,11 +43,11 @@ export default function ShipPanel() {
 
   const { mmsi, name, speed, heading, shipType, lat, lng, sample } = selectedShip;
   const typeLabel = shipTypeLabel(shipType ?? 0);
-  const flag = flagFromMMSI(mmsi);
+  const flag = sample ? '' : flagFromMMSI(mmsi);
 
   return (
     <div className="path-panel">
-      <button className="sidebar-close" onClick={closeShipPanel}>✕</button>
+      <button className="sidebar-close" onClick={closeShipPanel} aria-label="Close">✕</button>
 
       <div className="path-panel-header">
         <span className="body-type-badge badge-ship">
@@ -57,12 +57,12 @@ export default function ShipPanel() {
 
         <div className="body-stats">
           <Stat label="Speed"   value={`${speed ?? 0} kn`} />
-          <Stat label="Heading" value={`${heading ?? 0}°`} />
+          <Stat label="Heading" value={`${Math.round(heading ?? 0)}°`} />
           <Stat label="MMSI"    value={mmsi} />
         </div>
 
         {sample && (
-          <p className="ship-sample-note">Sample vessel — add VITE_AISSTREAM_KEY for live tracking</p>
+          <p className="ship-sample-note">Sample ship: not a real vessel. No live AIS feed is connected.</p>
         )}
       </div>
 
@@ -78,41 +78,32 @@ export default function ShipPanel() {
           </span>
         </div>
 
+        {/* A sample ship's MMSI is made up, so looking it up would mislead. */}
         <div className="links-section" style={{ marginTop: 16 }}>
-          <h4>Track this vessel</h4>
-          <a
-            href={`https://www.marinetraffic.com/en/ais/details/ships/mmsi:${mmsi}`}
-            target="_blank" rel="noreferrer"
-          >
-            MarineTraffic — Full vessel history →
-          </a>
-          <a
-            href={`https://www.vesselfinder.com/vessels/details/${mmsi}`}
-            target="_blank" rel="noreferrer"
-          >
-            VesselFinder — Live position →
-          </a>
-          <a
-            href={`https://www.fleetmon.com/vessels/?search=${encodeURIComponent(name || mmsi)}`}
-            target="_blank" rel="noreferrer"
-          >
-            FleetMon — Vessel database →
-          </a>
+          <h4>{sample ? 'See real traffic here' : 'Track this vessel'}</h4>
           {!sample && (
-            <a
-              href={`https://www.marinetraffic.com/en/ais/home/centerx:${lng}/centery:${lat}/zoom:10`}
-              target="_blank" rel="noreferrer"
-            >
-              View on MarineTraffic map →
-            </a>
+            <>
+              <a href={`https://www.marinetraffic.com/en/ais/details/ships/mmsi:${mmsi}`} target="_blank" rel="noreferrer">
+                MarineTraffic — Full vessel history →
+              </a>
+              <a href={`https://www.vesselfinder.com/vessels/details/${mmsi}`} target="_blank" rel="noreferrer">
+                VesselFinder — Live position →
+              </a>
+            </>
           )}
+          <a
+            href={`https://www.marinetraffic.com/en/ais/home/centerx:${lng.toFixed(2)}/centery:${lat.toFixed(2)}/zoom:${sample ? 5 : 10}`}
+            target="_blank" rel="noreferrer"
+          >
+            View on MarineTraffic map →
+          </a>
         </div>
 
         <div className="links-section" style={{ marginTop: 12 }}>
           <h4>About AIS</h4>
           <p className="wiki-extract" style={{ marginBottom: 0 }}>
             AIS (Automatic Identification System) is a maritime tracking standard.
-            Vessels over 300 GT broadcast their position, speed, and identity automatically.
+            Ships over 300 GT on international voyages broadcast their position, speed and identity automatically.
           </p>
         </div>
       </div>

@@ -12,9 +12,9 @@ Everything is fetched live in the browser. There is no backend.
 | Layer | Source | Notes |
 |---|---|---|
 | Submarine cables | TeleGeography (community mirror) | 1,906 routes. CC BY-NC-SA 3.0 — credited in the UI. |
-| Oil pipelines | OpenStreetMap via Overpass | Slow by nature; 20–30s is normal, and Overpass rate-limits. |
+| Oil and gas pipelines | OpenStreetMap via Overpass | Slow by nature; 20–30s is normal, and Overpass rate-limits. |
 | Ships | aisstream.io | Needs a free key. Without one the layer shows clearly-labelled sample vessels. |
-| Marine life | OBIS | Real species observations for the selected bounding box. |
+| Marine life | OBIS | Record counts per hexagon on the globe; most-recorded species in the panel. |
 | Ocean weather | Open-Meteo Marine | Wave height and direction. |
 | Water body detail | Wikipedia, GDELT | GDELT is slow (9–15s) and sometimes returns nothing. |
 

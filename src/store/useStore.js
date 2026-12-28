@@ -30,22 +30,22 @@ export const useStore = create((set) => ({
     weather: false,
   },
 
+  // true when the layer's last fetch failed; toggling it tries again
+  layerErrors: {},
+
   shipsData: [],
   cablesData: null,
   pipelinesData: null,
   weatherData: null,
-  newsData: [],
   marineLifeData: null,
-  loadingPanel: false,
   globeRef: null,
 
   // Weather panel
   selectedWeather: null,
   weatherPanelOpen: false,
 
-  setSelectedBody: (body) => set({ selectedBody: body, sidebarOpen: !!body, loadingPanel: true, selectedPath: null, pathPanelOpen: false, selectedShip: null, shipPanelOpen: false, weatherPanelOpen: false }),
+  setSelectedBody: (body) => set({ selectedBody: body, sidebarOpen: !!body, selectedPath: null, pathPanelOpen: false, selectedShip: null, shipPanelOpen: false, weatherPanelOpen: false }),
   closeSidebar:    () => set({ selectedBody: null, sidebarOpen: false }),
-  setLoadingPanel: (v) => set({ loadingPanel: v }),
 
   setSelectedPath: (p) => set({ selectedPath: p, pathPanelOpen: !!p, selectedBody: null, sidebarOpen: false, selectedShip: null, shipPanelOpen: false, weatherPanelOpen: false }),
   closePathPanel:  () => set({ selectedPath: null, pathPanelOpen: false }),
@@ -56,8 +56,21 @@ export const useStore = create((set) => ({
   setSelectedWeather: (w) => set({ selectedWeather: w, weatherPanelOpen: true, selectedBody: null, sidebarOpen: false, selectedPath: null, pathPanelOpen: false, selectedShip: null, shipPanelOpen: false }),
   closeWeatherPanel:  () => set({ weatherPanelOpen: false }),
 
+  closePanels: () => set({ selectedBody: null, sidebarOpen: false, selectedPath: null, pathPanelOpen: false, selectedShip: null, shipPanelOpen: false, selectedWeather: null, weatherPanelOpen: false }),
+
   toggleLayer: (key) =>
-    set((s) => ({ activeLayers: { ...s.activeLayers, [key]: !s.activeLayers[key] } })),
+    set((s) => (
+      // Pressing a layer that failed to load retries it rather than hiding it.
+      s.activeLayers[key] && s.layerErrors[key]
+        ? { layerErrors: { ...s.layerErrors, [key]: false } }
+        : {
+            activeLayers: { ...s.activeLayers, [key]: !s.activeLayers[key] },
+            layerErrors: { ...s.layerErrors, [key]: false },
+          }
+    )),
+
+  setLayerError: (key, val) =>
+    set((s) => ({ layerErrors: { ...s.layerErrors, [key]: val } })),
 
   setLayerLoading: (key, val) =>
     set((s) => ({ layersLoading: { ...s.layersLoading, [key]: val } })),
@@ -66,7 +79,9 @@ export const useStore = create((set) => ({
   setCablesData:    (d) => set({ cablesData: d }),
   setPipelinesData: (d) => set({ pipelinesData: d }),
   setWeatherData:   (d) => set({ weatherData: d }),
-  setNewsData:      (d) => set({ newsData: d }),
   setMarineLifeData:(d) => set({ marineLifeData: d }),
   setGlobeRef:      (r) => set({ globeRef: r }),
 }));
+
+export const selectPanelOpen = (s) =>
+  s.sidebarOpen || s.pathPanelOpen || s.shipPanelOpen || s.weatherPanelOpen;

@@ -1,4 +1,7 @@
+import { OCEAN_GRID } from './weatherService';
+
 const API_KEY = import.meta.env.VITE_AISSTREAM_KEY || '';
+export const HAS_AIS_KEY = Boolean(API_KEY);
 const WS_URL = 'wss://stream.aisstream.io/v0/stream';
 const RECONNECT_DELAY = 5000;
 const MAX_SHIPS = 2000;
@@ -17,7 +20,7 @@ export function subscribeShips(bbox, onUpdate) {
     connect(bbox, onUpdate);
   } else {
     // No key — show labelled sample ships so the layer still renders
-    onUpdate(buildSampleShips(bbox));
+    onUpdate(buildSampleShips());
   }
 
   return () => listeners.delete(onUpdate);
@@ -91,16 +94,22 @@ function connect(bbox) {
   };
 }
 
-function buildSampleShips(bbox) {
-  const TYPES = ['Cargo', 'Tanker', 'Fishing', 'Passenger', 'Tug', 'Container'];
-  return Array.from({ length: 40 }, (_, i) => ({
-    mmsi: 300000000 + i,
-    name: `${TYPES[i % TYPES.length]} ${i + 1}`,
-    lat: bbox.minLat + Math.random() * (bbox.maxLat - bbox.minLat),
-    lng: bbox.minLng + Math.random() * (bbox.maxLng - bbox.minLng),
-    speed: Math.round(Math.random() * 22),
-    heading: Math.round(Math.random() * 360),
-    shipType: [70, 80, 30, 60, 52][i % 5],
-    sample: true,
-  }));
+// Sample ships sit near the open-water weather points, so none lands ashore.
+function buildSampleShips() {
+  const TYPES = [
+    ['Cargo', 70], ['Tanker', 80], ['Fishing', 30], ['Passenger', 60], ['Tug', 52], ['Container', 71],
+  ];
+  return OCEAN_GRID.filter((p) => !p.coastal).filter((_, i) => i % 2 === 0).slice(0, 40).map((p, i) => {
+    const [type, shipType] = TYPES[i % TYPES.length];
+    return {
+      mmsi: 300000000 + i,
+      name: `${type} ${i + 1}`,
+      lat: p.lat + Math.random() * 2 - 1,
+      lng: p.lng + Math.random() * 2 - 1,
+      speed: Math.round(Math.random() * 22),
+      heading: Math.round(Math.random() * 360),
+      shipType,
+      sample: true,
+    };
+  });
 }

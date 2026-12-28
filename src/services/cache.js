@@ -35,3 +35,12 @@ export function writeCache(key, value) {
     return false;
   }
 }
+
+// Small yes/no choices that outlive the visit.
+export function readFlag(key) {
+  try { return localStorage.getItem(key) === '1'; } catch { return false; }
+}
+
+export function writeFlag(key) {
+  try { localStorage.setItem(key, '1'); } catch { /* it will just be asked again */ }
+}

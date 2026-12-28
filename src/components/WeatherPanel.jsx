@@ -32,12 +32,12 @@ export default function WeatherPanel() {
   const latStr = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`;
   const lngStr = `${Math.abs(lng).toFixed(1)}°${lng >= 0 ? 'E' : 'W'}`;
 
-  const windyUrl = `https://www.windy.com/waves?${lat.toFixed(1)},${lng.toFixed(1)},6`;
-  const earthUrl = `https://earth.nullschool.net/#current/ocean/surface/wave/orthographic=${lng.toFixed(0)},${lat.toFixed(0)},1000`;
+  const windyUrl = `https://www.windy.com/-Waves-waves?waves,${lat.toFixed(1)},${lng.toFixed(1)},6`;
+  const earthUrl = `https://earth.nullschool.net/#current/ocean/primary/waves/overlay=primary_waves/orthographic=${lng.toFixed(0)},${lat.toFixed(0)},1000`;
 
   return (
     <div className="path-panel">
-      <button className="sidebar-close" onClick={closeWeatherPanel}>✕</button>
+      <button className="sidebar-close" onClick={closeWeatherPanel} aria-label="Close">✕</button>
 
       <div className="path-panel-header">
         <span className="body-type-badge badge-weather">
@@ -59,16 +59,16 @@ export default function WeatherPanel() {
 
       <div className="tab-content">
         <div className="weather-detail-grid">
-          <WeatherRow label="Wave Direction"      value={compassDir(waveDir)}    sub={waveDir != null ? `${waveDir.toFixed(0)}°` : null} />
+          <WeatherRow label="Waves From"          value={compassDir(waveDir)}    sub={waveDir != null ? `${waveDir.toFixed(0)}°` : null} />
           <WeatherRow label="Wind Wave Height"    value={fmt(windWaveHeight, 'm')} />
-          <WeatherRow label="Wind Wave Direction" value={compassDir(windWaveDir)} sub={windWaveDir != null ? `${windWaveDir.toFixed(0)}°` : null} />
+          <WeatherRow label="Wind Waves From"     value={compassDir(windWaveDir)} sub={windWaveDir != null ? `${windWaveDir.toFixed(0)}°` : null} />
           <WeatherRow label="Swell Height"        value={fmt(swellHeight, 'm')} />
         </div>
 
         <div className="cable-note" style={{ marginTop: 16 }}>
           <p>
             Source: <strong style={{ color: '#48cae4' }}>Open-Meteo Marine API</strong>
-            {' '}· Refreshed hourly · Arrows on globe show wave direction
+            {' '}· Refreshed hourly · Lines on the globe point the way waves travel
           </p>
         </div>
 

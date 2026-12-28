@@ -1,7 +1,7 @@
 import { readCache, writeCache } from './cache';
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
-const CACHE_KEY = 'ocean_atlas_pipelines_v4';
+const CACHE_KEY = 'ocean_atlas_pipelines_v5';
 const FETCH_TIMEOUT_MS = 45000;
 
 // Named oil/gas route-relations only
@@ -46,7 +46,7 @@ function osmToLines(elements) {
   const lines = [];
   for (const el of elements) {
     if (el.type !== 'relation' || !el.members) continue;
-    const name = el.tags?.name || 'Pipeline';
+    const name = el.tags?.['name:en'] || el.tags?.name || 'Pipeline';
     const substance = el.tags?.substance || el.tags?.pipeline || el.tags?.['pipeline:type'] || 'oil';
     const isGas = /gas/i.test(substance);
     const color = isGas ? '#ffd166' : '#ef476f';
